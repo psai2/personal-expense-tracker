@@ -1,0 +1,1 @@
+console.log("Personal Expense Tracker loaded successfully");
