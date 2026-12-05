@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | Personal Expense Tracker</title>
+</head>
+
+<body>
+
+  <h1>Login</h1>
+  <p>Login to manage your expenses.</p>
+
+  <form method="POST" action="{% url 'login' %}">
+
+    {% csrf_token %}
+
+    {{ form.as_p }}
+
+    <input type="hidden" name="next" value="{{ next }}">
+
+    <button type="submit">Login</button>
+
+  </form>
+
+  <p>
+    Don't have an account?
+    <a href="{% url 'signup' %}">Create Account</a>
+  </p>
+
+  <p>
+    <a href="{% url 'home' %}">Back to Home</a>
+  </p>
+
+</body>
+
+</html>
