@@ -1,215 +1,190 @@
-{% load static %}
+{% extends 'base.html' %}
 
-<!DOCTYPE html>
-<html lang="en">
+{% block title %}Spending Insights | Personal Expense Tracker{% endblock %}
 
-<head>
+{% block content %}
 
-  <meta charset="UTF-8">
+<div class="page-heading">
 
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <div>
+    <h1>Spending Insights</h1>
+    <p class="muted">Understand your spending habits and plan ahead.</p>
+  </div>
 
-  <title>Spending Insights | Personal Expense Tracker</title>
+  <form method="GET" class="period-form">
 
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <div>
+      <label for="month">Month</label>
+      <input id="month" type="number" name="month" min="1" max="12" value="{{ month }}" required>
+    </div>
 
-</head>
+    <div>
+      <label for="year">Year</label>
+      <input id="year" type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+    </div>
 
-<body>
-
-  <h1>Personal Expense Tracker</h1>
-
-  <h2>Spending Insights</h2>
-
-  <form method="GET">
-
-    <label>Month:</label>
-
-    <input type="number" name="month" min="1" max="12" value="{{ month }}" required>
-
-    <label>Year:</label>
-
-    <input type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
-
-    <button type="submit">
-      View Insights
-    </button>
+    <button class="button" type="submit">View Insights</button>
 
   </form>
 
-  <hr>
+</div>
 
-  <h2>Monthly Overview — {{ month }}/{{ year }}</h2>
+<div class="grid-two">
 
-  <p>
-    Total spent:
-    ₹{{ summary.total_spent|floatformat:2 }}
-  </p>
+  <div class="card">
+    <p class="stat-label">Total spent</p>
+    <div class="stat-value">₹{{ summary.total_spent|floatformat:2 }}</div>
+  </div>
 
-  <p>
-    Total expenses:
-    {{ summary.total_expenses }}
-  </p>
+  <div class="card">
+    <p class="stat-label">Total expenses</p>
+    <div class="stat-value">{{ summary.total_expenses }}</div>
+  </div>
 
-  {% if insights.is_current_month %}
+</div>
 
-  <p>
-    Days remaining after today:
-    {{ insights.remaining_days }}
-  </p>
+{% if insights.is_current_month %}
 
-  <h3>Expected spending by month end</h3>
+<div class="grid-three">
 
-  <p>
-    ₹{{ insights.projected_spending|floatformat:2 }}
-  </p>
+  <section class="card">
+    <p class="stat-label">Days remaining</p>
+    <div class="stat-value">{{ insights.remaining_days }}</div>
+    <small class="muted">Out of {{ insights.total_days }} days</small>
+  </section>
 
-  <p>
-    This estimate is based on your average
-    daily spending so far.
-  </p>
+  <section class="card">
+    <p class="stat-label">Money you can spend each day</p>
 
-  {% if summary.budget_summary.budget %}
+    <div class="stat-value success">
+      {% if summary.budget_summary.budget %}
+      ₹{{ insights.daily_allowance|floatformat:2 }}
+      {% else %}
+      —
+      {% endif %}
+    </div>
 
-  <h3>Money you can spend each day</h3>
+    {% if insights.remaining_days == 0 %}
+    <small class="muted">No remaining days this month.</small>
+    {% else %}
+    <small class="muted">For the remaining days</small>
+    {% endif %}
+  </section>
 
-  <p>
-    ₹{{ insights.daily_allowance|floatformat:2 }}
-  </p>
+  <section class="card">
+    <p class="stat-label">Expected monthly spending</p>
+    <div class="stat-value">
+      ₹{{ insights.projected_spending|floatformat:2 }}
+    </div>
+    <small class="muted">If your current spending pace continues</small>
+  </section>
 
-  {% if insights.remaining_days == 0 %}
+</div>
 
-  <p>
-    Today is the last day of this month.
-    No future daily allowance is calculated.
-  </p>
+{% if summary.budget_summary.budget %}
 
-  {% endif %}
+<section class="card section">
 
-  <h3>Are you spending too fast?</h3>
+  <h2>Are you spending too fast?</h2>
 
-  <p>
-    Month completed:
-    {{ insights.month_completed|floatformat:2 }}%
-  </p>
+  <div class="grid-two">
 
-  <p>
-    Budget used:
-    {{ insights.budget_used|floatformat:2 }}%
-  </p>
+    <div>
+      <p class="stat-label">Month completed</p>
+      <div class="stat-value">
+        {{ insights.month_completed|floatformat:2 }}%
+      </div>
+    </div>
 
-  <p>
-    Spending pace:
-    {{ insights.pace_status }}
-  </p>
+    <div>
+      <p class="stat-label">Budget used through today</p>
+      <div class="stat-value">
+        {{ insights.budget_used|floatformat:2 }}%
+      </div>
+    </div>
+
+  </div>
+
+  <div class="notice {% if insights.pace_difference > 0 %}warning{% else %}success{% endif %}">
+    <strong>{{ insights.pace_status }}</strong>
+  </div>
 
   {% if insights.projected_excess > 0 %}
 
-  <p style="color: red;">
-    If you keep spending like this,
-    you may exceed your budget by
-    ₹{{ insights.projected_excess|floatformat:2 }}.
-  </p>
+  <p class="warning">How much you may go over budget</p>
+
+  <div class="stat-value warning">
+    ₹{{ insights.projected_excess|floatformat:2 }}
+  </div>
 
   {% else %}
 
-  <p style="color: green;">
-    Your estimated spending is within your budget.
-  </p>
+  <p class="success">Projected spending is within your budget.</p>
 
   {% endif %}
 
-  {% else %}
-
-  <p>
-    Set a monthly budget to see your daily
-    allowance and spending pace.
+  <p class="muted">
+    Forecasts use your average recorded daily spending through today.
+    They are estimates, not guaranteed future expenses.
   </p>
 
-  <a href="{% url 'monthly_budget' %}?month={{ month }}&year={{ year }}">
-    Set Monthly Budget
+</section>
+
+{% else %}
+
+<div class="notice warning">
+
+  <p>Set a monthly budget to unlock daily allowance and spending pace calculations.</p>
+
+  <a class="text-link" href="{% url 'monthly_budget' %}?month={{ month }}&year={{ year }}">
+    Set Monthly Budget →
   </a>
 
-  {% endif %}
+</div>
 
-  {% else %}
+{% endif %}
 
-  <p>
-    Daily allowance and spending forecasts
-    are available only for the current month.
-  </p>
+{% else %}
 
-  {% endif %}
+<div class="notice">
+  Daily allowance and spending forecasts are available for the current month only.
+</div>
 
-  <hr>
+{% endif %}
+
+<section class="card section">
 
   <h2>Where your money goes</h2>
 
-  <table border="1" cellpadding="10" style="margin: 20px auto;">
-
-    <thead>
-
-      <tr>
-        <th>Category</th>
-        <th>Amount</th>
-        <th>Expenses</th>
-        <th>Percentage</th>
-      </tr>
-
-    </thead>
-
-    <tbody>
-
-      {% for item in summary.category_totals %}
-
-      <tr>
-
-        <td>{{ item.category }}</td>
-
-        <td>
-          ₹{{ item.amount|floatformat:2 }}
-        </td>
-
-        <td>{{ item.count }}</td>
-
-        <td>
-          {{ item.percentage|floatformat:2 }}%
-        </td>
-
-      </tr>
-
-      {% endfor %}
-
-    </tbody>
-
-  </table>
-
-  <p>
-
+  {% if summary.highest_categories %}
+  <p class="muted">
     Most money spent on:
-
-    {% if summary.highest_categories %}
-
-    {{ summary.highest_categories|join:", " }}
-
-    {% else %}
-
-    No spending yet
-
-    {% endif %}
-
+    <strong>{{ summary.highest_categories|join:", " }}</strong>
   </p>
+  {% else %}
+  <p class="muted">No spending yet.</p>
+  {% endif %}
 
-  <p>
+  {% for item in summary.category_totals %}
 
-    <a href="{% url 'dashboard' %}?month={{ month }}&year={{ year }}">
-      Back to Dashboard
-    </a>
+  <div class="category-row">
 
-  </p>
+    {% include 'includes/category_icon.html' with category=item.category %}
 
-  <script src="{% static 'js/script.js' %}"></script>
+    <div class="category-details">
+      <strong>{{ item.category }}</strong>
+      <small>{{ item.count }} expenses</small>
+    </div>
 
-</body>
+    <div class="category-amount">
+      <strong>₹{{ item.amount|floatformat:2 }}</strong>
+      <small>{{ item.percentage|floatformat:2 }}%</small>
+    </div>
 
-</html>
+  </div>
+
+  {% endfor %}
+
+</section>
+
+{% endblock %}

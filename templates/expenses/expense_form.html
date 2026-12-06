@@ -1,52 +1,17 @@
-{% load static %}
+{% extends 'base.html' %}
 
-<!DOCTYPE html>
-<html lang="en">
+{% block title %}{{ page_title }} | Personal Expense Tracker{% endblock %}
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block content %}
 
-  <title>{{ page_title }} | Personal Expense Tracker</title>
-
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-</head>
-
-<body>
-
-  <h1>Personal Expense Tracker</h1>
-<p>
-  <a href="{% url 'add_expense' %}">
-    Add Expense
-  </a>
-</p>
-
-{% if duplicate %}
-
-<div style="color: #b45309;">
-
-  <h3>Possible duplicate expense</h3>
-
-  <p>You have already recorded a similar expense.</p>
-
-  <p>
-    {{ duplicate.title }} -
-    ₹{{ duplicate.amount|floatformat:2 }}
-  </p>
-
-  <p>
-    Date: {{ duplicate.expense_date|date:"d M Y" }}
-  </p>
-
-  <p>
-    Please check your expense details before saving.
-  </p>
-
+<div class="page-heading">
+  <div>
+    <h1>{{ page_title }}</h1>
+    <p class="muted">Enter your transaction details below.</p>
+  </div>
 </div>
 
-{% endif %}
-
-  <h2>{{ page_title }}</h2>
+<section class="card form-card">
 
   <form method="POST">
 
@@ -54,20 +19,20 @@
 
     {{ form.as_p }}
 
-    <button type="submit">
-      Save Expense
-    </button>
+    <div class="button-row">
+
+      <button class="button" type="submit">
+        Save Expense
+      </button>
+
+      <a class="button secondary" href="{% url 'expense_list' %}">
+        Cancel
+      </a>
+
+    </div>
 
   </form>
 
-  <p>
-    <a href="{% url 'expense_list' %}">
-      Cancel
-    </a>
-  </p>
+</section>
 
-  <script src="{% static 'js/script.js' %}"></script>
-
-</body>
-
-</html>
+{% endblock %}

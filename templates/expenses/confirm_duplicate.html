@@ -1,89 +1,58 @@
-{% load static %}
+{% extends 'base.html' %}
 
-<!DOCTYPE html>
-<html lang="en">
+{% block title %}Duplicate Expense | Personal Expense Tracker{% endblock %}
 
-<head>
-  <meta charset="UTF-8">
+{% block content %}
 
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<div class="page-heading">
+  <div>
+    <h1>Possible duplicate expense</h1>
+    <p class="muted">Check whether you have already recorded this transaction.</p>
+  </div>
+</div>
 
-  <title>
-    Duplicate Expense | Personal Expense Tracker
-  </title>
+<div class="notice warning">
+  <strong>A similar expense already exists.</strong>
+  <p>Compare both transactions before saving.</p>
+</div>
 
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-</head>
+<div class="grid-two">
 
-<body>
+  <section class="card">
 
-  <h1>Personal Expense Tracker</h1>
+    <h2>Existing expense</h2>
 
-  <h2 style="color: #b45309;">
-    Possible duplicate expense
-  </h2>
+    <h3>{{ duplicate.title }}</h3>
 
-  <p>
-    You have already recorded a similar expense.
-  </p>
+    <div class="stat-value">
+      ₹{{ duplicate.amount|floatformat:2 }}
+    </div>
 
-  <table border="1" cellpadding="10" style="margin: 20px auto;">
+    <p>{{ duplicate.category }}</p>
+    <p>{{ duplicate.expense_date|date:"d M Y" }}</p>
+    <p class="muted">{{ duplicate.description|default:"No description" }}</p>
 
-    <thead>
-      <tr>
-        <th>Details</th>
-        <th>Existing Expense</th>
-        <th>Submitted Expense</th>
-      </tr>
-    </thead>
+  </section>
 
-    <tbody>
-      <tr>
-        <td>Title</td>
-        <td>{{ duplicate.title }}</td>
-        <td>{{ expense.title }}</td>
-      </tr>
+  <section class="card">
 
-      <tr>
-        <td>Amount</td>
-        <td>
-          ₹{{ duplicate.amount|floatformat:2 }}
-        </td>
-        <td>
-          ₹{{ expense.amount|floatformat:2 }}
-        </td>
-      </tr>
+    <h2>Submitted expense</h2>
 
-      <tr>
-        <td>Category</td>
-        <td>{{ duplicate.category }}</td>
-        <td>{{ expense.category }}</td>
-      </tr>
+    <h3>{{ expense.title }}</h3>
 
-      <tr>
-        <td>Date</td>
-        <td>
-          {{ duplicate.expense_date|date:"d M Y" }}
-        </td>
-        <td>
-          {{ expense.expense_date|date:"d M Y" }}
-        </td>
-      </tr>
+    <div class="stat-value">
+      ₹{{ expense.amount|floatformat:2 }}
+    </div>
 
-      <tr>
-        <td>Description</td>
-        <td>
-          {{ duplicate.description|default:"-" }}
-        </td>
-        <td>
-          {{ expense.description|default:"-" }}
-        </td>
-      </tr>
-    </tbody>
+    <p>{{ expense.category }}</p>
+    <p>{{ expense.expense_date|date:"d M Y" }}</p>
+    <p class="muted">{{ expense.description|default:"No description" }}</p>
 
-  </table>
+  </section>
 
-  <p>Do you still want to save this expense?</p>
+</div>
+
+<section class="card form-card">
 
   <form method="POST">
 
@@ -93,18 +62,20 @@
     {{ field.as_hidden }}
     {% endfor %}
 
-    <button type="submit" name="confirm_duplicate" value="yes">
-      Save Anyway
-    </button>
+    <div class="button-row">
 
-    <a href="{% url 'expense_list' %}">
-      Cancel
-    </a>
+      <button class="button" type="submit" name="confirm_duplicate" value="yes">
+        Save Anyway
+      </button>
+
+      <a class="button secondary" href="{% url 'expense_list' %}">
+        Cancel
+      </a>
+
+    </div>
 
   </form>
 
-  <script src="{% static 'js/script.js' %}"></script>
+</section>
 
-</body>
-
-</html>
+{% endblock %}

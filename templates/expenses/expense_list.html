@@ -1,176 +1,187 @@
-{% load static %}
+{% extends 'base.html' %}
 
-<!DOCTYPE html>
-<html lang="en">
+{% block title %}Expenses | Personal Expense Tracker{% endblock %}
 
-<head>
+{% block content %}
 
-  <meta charset="UTF-8">
+<div class="page-heading">
+  <div>
+    <h1>My Expenses</h1>
+    <p class="muted">Search, organise and manage your transactions.</p>
+  </div>
 
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <a class="button" href="{% url 'add_expense' %}">
+    + Add Expense
+  </a>
+</div>
 
-  <title>My Expenses | Personal Expense Tracker</title>
+<section class="card section">
 
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-
-</head>
-
-<body>
-
-  <h1>Personal Expense Tracker</h1>
-
-  <h2>My Expenses</h2>
-
-  <p>Welcome {{ user.username }}</p>
-
-  <p>
-    <a href="{% url 'add_expense' %}">
-      Add Expense
-    </a>
-  </p>
+  <h2>Find expenses</h2>
 
   <form method="GET">
 
-    <label>Month:</label>
+    {{ filter_form.non_field_errors }}
 
-    <input type="number" name="month" min="1" max="12" value="{{ month }}" required>
+    <div class="filter-grid">
 
-    <label>Year:</label>
+      <div>
+        <label for="month">Month</label>
+        <input id="month" type="number" name="month" min="1" max="12" value="{{ month }}" required>
+      </div>
 
-    <input type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+      <div>
+        <label for="year">Year</label>
+        <input id="year" type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+      </div>
 
-    {{ filter_form.as_p }}
+      {% for field in filter_form %}
+      <div>
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+      {% endfor %}
 
-    <button type="submit">
-      Apply Filters
-    </button>
+    </div>
 
-    <a href="{% url 'expense_list' %}?month={{ month }}&year={{ year }}">
-      Clear Filters
-    </a>
+    <div class="button-row">
+
+      <button class="button" type="submit">
+        Apply Filters
+      </button>
+
+      <a class="button secondary" href="{% url 'expense_list' %}?month={{ month }}&year={{ year }}">
+        Clear Filters
+      </a>
+
+    </div>
 
   </form>
 
-  <hr>
+</section>
 
-  {% if filter_form.is_valid %}
+{% if filter_form.is_valid %}
 
-  {% if filter_form.cleaned_data.start_date or filter_form.cleaned_data.end_date %}
+<div class="grid-two">
 
-  <p>
-    Showing expenses for the selected date range.
-  </p>
+  <div class="card">
+    <p class="stat-label">Total matching expenses</p>
+    <div class="stat-value">{{ total_expenses }}</div>
+  </div>
 
-  {% else %}
+  <div class="card">
+    <p class="stat-label">Total matching amount</p>
+    <div class="stat-value">₹{{ total_amount|floatformat:2 }}</div>
+  </div>
 
-  <p>
-    Showing expenses for {{ month }}/{{ year }}.
-  </p>
+</div>
 
-  {% endif %}
+<section class="card section">
 
-  <p>
-    Total matching expenses: {{ total_expenses }}
-  </p>
+  <div class="page-heading">
 
-  <p>
-    Total matching amount:
-    ₹{{ total_amount|floatformat:2 }}
-  </p>
+    <div>
+      <h2>Transactions</h2>
 
-  <p>
-    <a href="{% url 'export_expenses' %}?{{ query_string }}">
-      Download CSV
+      {% if filter_form.cleaned_data.start_date or filter_form.cleaned_data.end_date %}
+      <p class="muted">Showing the selected date range</p>
+      {% else %}
+      <p class="muted">Showing expenses for {{ month }}/{{ year }}</p>
+      {% endif %}
+    </div>
+
+    <a class="button secondary" href="{% url 'export_expenses' %}?{{ query_string }}">
+      ↓ Download CSV
     </a>
-  </p>
+
+  </div>
 
   {% if expenses %}
 
-  <table border="1" cellpadding="10" style="margin: 20px auto;">
+  <div class="table-wrapper">
 
-    <thead>
+    <table>
 
-      <tr>
-        <th>Title</th>
-        <th>Amount</th>
-        <th>Category</th>
-        <th>Date</th>
-        <th>Description</th>
-        <th>Actions</th>
-      </tr>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Amount</th>
+          <th>Category</th>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
 
-    </thead>
+      <tbody>
 
-    <tbody>
+        {% for expense in expenses %}
 
-      {% for expense in expenses %}
+        <tr>
+          <td>
+            <div class="category-item">
+              {% include 'includes/category_icon.html' with category=expense.category %}
+              {{ expense.title }}
+            </div>
+          </td>
 
-      <tr>
+          <td class="amount">
+            ₹{{ expense.amount|floatformat:2 }}
+          </td>
 
-        <td>{{ expense.title }}</td>
+          <td>{{ expense.category }}</td>
 
-        <td>
-          ₹{{ expense.amount|floatformat:2 }}
-        </td>
+          <td>{{ expense.expense_date|date:"d M Y" }}</td>
 
-        <td>{{ expense.category }}</td>
+          <td>{{ expense.description|default:"-" }}</td>
 
-        <td>
-          {{ expense.expense_date|date:"d M Y" }}
-        </td>
+          <td>
+            <div class="button-row">
+              <a class="button secondary small" href="{% url 'edit_expense' expense.pk %}">
+                Edit
+              </a>
 
-        <td>
-          {{ expense.description|default:"-" }}
-        </td>
+              <a class="button danger-button small" href="{% url 'delete_expense' expense.pk %}">
+                Delete
+              </a>
+            </div>
+          </td>
+        </tr>
 
-        <td>
+        {% endfor %}
 
-          <a href="{% url 'edit_expense' expense.pk %}">
-            Edit
-          </a>
+      </tbody>
 
-          |
+    </table>
 
-          <a href="{% url 'delete_expense' expense.pk %}">
-            Delete
-          </a>
+  </div>
 
-        </td>
-
-      </tr>
-
-      {% endfor %}
-
-    </tbody>
-
-  </table>
-
-  <div>
+  <div class="pagination">
 
     {% if page_obj.has_previous %}
 
-    <a href="?{{ query_string }}&page=1">
+    <a class="button secondary small" href="?{{ query_string }}&page=1">
       First
     </a>
 
-    <a href="?{{ query_string }}&page={{ page_obj.previous_page_number }}">
+    <a class="button secondary small" href="?{{ query_string }}&page={{ page_obj.previous_page_number }}">
       Previous
     </a>
 
     {% endif %}
 
-    <span>
-      Page {{ page_obj.number }}
-      of {{ page_obj.paginator.num_pages }}
+    <span class="muted">
+      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
     </span>
 
     {% if page_obj.has_next %}
 
-    <a href="?{{ query_string }}&page={{ page_obj.next_page_number }}">
+    <a class="button secondary small" href="?{{ query_string }}&page={{ page_obj.next_page_number }}">
       Next
     </a>
 
-    <a href="?{{ query_string }}&page={{ page_obj.paginator.num_pages }}">
+    <a class="button secondary small" href="?{{ query_string }}&page={{ page_obj.paginator.num_pages }}">
       Last
     </a>
 
@@ -180,22 +191,14 @@
 
   {% else %}
 
-  <p>No matching expenses found.</p>
+  <div class="empty-state">
+    No matching expenses found.
+  </div>
 
   {% endif %}
 
-  {% endif %}
+</section>
 
-  <p>
+{% endif %}
 
-    <a href="{% url 'dashboard' %}?month={{ month }}&year={{ year }}">
-      Back to Dashboard
-    </a>
-
-  </p>
-
-  <script src="{% static 'js/script.js' %}"></script>
-
-</body>
-
-</html>
+{% endblock %}

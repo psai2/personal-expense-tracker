@@ -1,40 +1,128 @@
-{% load static %}
+{% extends 'base.html' %}
 
-<!DOCTYPE html>
-<html lang="en">
+{% block title %}Personal Expense Tracker{% endblock %}
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block public_content %}
 
-  <title>Personal Expense Tracker</title>
+<section class="hero">
 
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-</head>
+  <div>
 
-<body>
+    <p class="text-link">YOUR MONEY. YOUR CONTROL.</p>
 
-  <h1>Personal Expense Tracker</h1>
-  <p>Manage your money easily.</p>
+    <h1>Know where your money goes.</h1>
 
-  {% if user.is_authenticated %}
+    <p>
+      Track everyday expenses, manage your monthly budget
+      and make better spending decisions.
+    </p>
 
-  <h2>Welcome, {{ user.username }}</h2>
+    <div class="button-row">
 
-  <form method="POST" action="{% url 'logout' %}">
-    {% csrf_token %}
-    <button type="submit">Logout</button>
-  </form>
+      <a class="button" href="{% url 'signup' %}">
+        Get Started →
+      </a>
 
-  {% else %}
+      <a class="button secondary" href="{% url 'login' %}">
+        Login
+      </a>
 
-  <a href="{% url 'signup' %}">Create Account</a>
-  <a href="{% url 'login' %}">Login</a>
+    </div>
 
-  {% endif %}
+  </div>
 
-  <script src="{% static 'js/script.js' %}"></script>
+  <div class="card">
 
-</body>
+    <p class="muted">Example monthly overview</p>
 
-</html>
+    <div class="balance-card">
+
+      <p>Money left this month</p>
+
+      <div class="balance-value">₹1,700.00</div>
+
+      <div class="balance-details">
+
+        <div>
+          <small>Spent</small>
+          <strong>₹3,300</strong>
+        </div>
+
+        <div>
+          <small>Budget</small>
+          <strong>₹5,000</strong>
+        </div>
+
+      </div>
+
+      <progress class="budget-meter" value="66" max="100" aria-label="Example budget utilization">
+      </progress>
+
+      <p>66% of budget used</p>
+
+    </div>
+
+    <div class="category-row">
+      {% include 'includes/category_icon.html' with category='Food' %}
+      <div class="category-details">Food</div>
+      <strong>₹1,450</strong>
+    </div>
+
+    <div class="category-row">
+      {% include 'includes/category_icon.html' with category='Travel' %}
+      <div class="category-details">Travel</div>
+      <strong>₹800</strong>
+    </div>
+
+    <div class="category-row">
+      {% include 'includes/category_icon.html' with category='Bills' %}
+      <div class="category-details">Bills</div>
+      <strong>₹700</strong>
+    </div>
+
+    <div class="category-row">
+      {% include 'includes/category_icon.html' with category='Entertainment' %}
+      <div class="category-details">Entertainment</div>
+      <strong>₹350</strong>
+    </div>
+
+  </div>
+
+</section>
+
+<div class="grid-three">
+
+  <section class="card">
+    <h3>Track every expense</h3>
+    <p class="muted">Record and organise your daily transactions.</p>
+  </section>
+
+  <section class="card">
+    <h3>Stay within budget</h3>
+    <p class="muted">Monitor your spending and receive budget warnings.</p>
+  </section>
+
+  <section class="card">
+    <h3>Plan your spending</h3>
+    <p class="muted">Understand your daily allowance and estimated monthly spending.</p>
+  </section>
+
+</div>
+
+{% endblock %}
+
+{% block content %}
+
+<section class="card">
+
+  <h1>Welcome, {{ user.username }}</h1>
+
+  <p class="muted">Manage your money easily.</p>
+
+  <a class="button" href="{% url 'dashboard' %}">
+    Go to Dashboard →
+  </a>
+
+</section>
+
+{% endblock %}

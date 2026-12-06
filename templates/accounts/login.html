@@ -1,16 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends 'base.html' %}
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login | Personal Expense Tracker</title>
-</head>
+{% block title %}Login | Personal Expense Tracker{% endblock %}
 
-<body>
+{% block public_content %}
 
-  <h1>Login</h1>
-  <p>Login to manage your expenses.</p>
+<section class="card form-card auth-card">
+
+  <h1>Welcome back</h1>
+
+  <p class="muted">Login to manage your expenses.</p>
 
   <form method="POST" action="{% url 'login' %}">
 
@@ -18,21 +16,40 @@
 
     {{ form.as_p }}
 
+    {% if next %}
     <input type="hidden" name="next" value="{{ next }}">
+    {% endif %}
 
-    <button type="submit">Login</button>
+    <button class="button" type="submit">
+      Login
+    </button>
 
   </form>
 
-  <p>
+  <p class="auth-footer">
     Don't have an account?
-    <a href="{% url 'signup' %}">Create Account</a>
+    <a class="text-link" href="{% url 'signup' %}">
+      Create Account
+    </a>
   </p>
 
-  <p>
-    <a href="{% url 'home' %}">Back to Home</a>
+  <p class="auth-footer">
+    <a class="text-link" href="{% url 'home' %}">
+      Back to Home
+    </a>
   </p>
 
-</body>
+</section>
 
-</html>
+{% endblock %}
+
+{% block content %}
+
+<section class="card">
+  <h1>You are already logged in</h1>
+  <a class="button" href="{% url 'dashboard' %}">
+    Go to Dashboard
+  </a>
+</section>
+
+{% endblock %}

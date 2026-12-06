@@ -1,80 +1,93 @@
-{% load static %}
+{% extends 'base.html' %}
 
-<!DOCTYPE html>
-<html lang="en">
+{% block title %}Monthly Budget | Personal Expense Tracker{% endblock %}
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block content %}
 
-  <title>Monthly Budget | Personal Expense Tracker</title>
+<div class="page-heading">
 
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-</head>
+  <div>
+    <h1>Monthly Budget</h1>
+    <p class="muted">Plan your spending and stay within your limits.</p>
+  </div>
 
-<body>
+  <form method="GET" class="period-form">
 
-  <h1>Personal Expense Tracker</h1>
+    <div>
+      <label for="month">Month</label>
+      <input id="month" type="number" name="month" min="1" max="12" value="{{ month }}" required>
+    </div>
 
-  <h2>Monthly Budget</h2>
+    <div>
+      <label for="year">Year</label>
+      <input id="year" type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+    </div>
 
-  <form method="GET">
-
-    <label>Month:</label>
-    <input type="number" name="month" min="1" max="12" value="{{ month }}" required>
-
-    <label>Year:</label>
-    <input type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
-
-    <button type="submit">View Budget</button>
+    <button class="button" type="submit">View Budget</button>
 
   </form>
 
-  <hr>
+</div>
 
-  <h3>Budget Summary — {{ month }}/{{ year }}</h3>
+<div class="grid-three">
 
-  <p>
-    Total spent:
-    ₹{{ summary.spent|floatformat:2 }}
-  </p>
+  <div class="card">
+    <p class="stat-label">Monthly budget</p>
 
-  {% if summary.budget %}
+    <div class="stat-value">
+      {% if summary.budget %}
+      ₹{{ summary.budget.amount|floatformat:2 }}
+      {% else %}
+      Not set
+      {% endif %}
+    </div>
+  </div>
 
-  <p>
-    Monthly budget:
-    ₹{{ summary.budget.amount|floatformat:2 }}
-  </p>
+  <div class="card">
+    <p class="stat-label">Total spent</p>
+    <div class="stat-value">₹{{ summary.spent|floatformat:2 }}</div>
+  </div>
 
-  <p>
-    Money remaining:
-    ₹{{ summary.remaining|floatformat:2 }}
-  </p>
+  <div class="card">
+    <p class="stat-label">Remaining budget</p>
 
-  <p>
-    Budget used:
-    {{ summary.utilization|floatformat:2 }}%
-  </p>
+    <div class="stat-value {% if summary.exceeded %}danger{% else %}success{% endif %}">
+      {% if summary.budget %}
+      ₹{{ summary.remaining|floatformat:2 }}
+      {% else %}
+      —
+      {% endif %}
+    </div>
+  </div>
 
-  <p>
-    Status: {{ summary.status }}
-  </p>
+</div>
+
+{% if summary.budget %}
+
+<div
+  class="notice {% if summary.exceeded %}danger{% elif summary.status == 'Safe' %}success{% else %}warning{% endif %}">
+
+  <strong>{{ summary.status }}</strong>
+
+  <p>{{ summary.utilization|floatformat:2 }}% of your budget has been used.</p>
 
   {% if summary.exceeded %}
-  <p style="color: red;">
-    Warning: You have exceeded your monthly budget.
-  </p>
+  <p>Warning: You have exceeded your monthly budget.</p>
   {% endif %}
 
-  {% else %}
+</div>
 
-  <p>No budget set for this month.</p>
+{% else %}
 
-  {% endif %}
+<div class="notice warning">
+  No budget set for this month.
+</div>
 
-  <hr>
+{% endif %}
 
-  <h3>Set or Update Budget</h3>
+<section class="card form-card section">
+
+  <h2>Set or Update Budget</h2>
 
   <form method="POST">
 
@@ -82,18 +95,16 @@
 
     {{ form.as_p }}
 
-    <button type="submit">Save Budget</button>
+    <button class="button" type="submit">
+      Save Budget
+    </button>
 
   </form>
 
-  <p>
-    <a href="{% url 'dashboard' %}">
-      Back to Dashboard
-    </a>
-  </p>
+</section>
 
-  <script src="{% static 'js/script.js' %}"></script>
+<a class="text-link" href="{% url 'dashboard' %}?month={{ month }}&year={{ year }}">
+  ← Back to Dashboard
+</a>
 
-</body>
-
-</html>
+{% endblock %}

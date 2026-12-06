@@ -1,0 +1,71 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>{% block title %}Personal Expense Tracker{% endblock %}</title>
+
+  <script>
+    try {
+      document.documentElement.dataset.theme =
+        localStorage.getItem('pet-theme') === 'dark'
+          ? 'dark' : 'light';
+    } catch (error) { }
+  </script>
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <script src="{% static 'js/script.js' %}" defer></script>
+</head>
+
+<body>
+
+  {% if user.is_authenticated %}
+
+  <div class="app-layout">
+
+    {% include 'includes/sidebar.html' %}
+
+    <main class="main-content">
+
+      <header class="topbar">
+        <button type="button" id="menu-toggle" class="button secondary mobile-menu" aria-controls="sidebar"
+          aria-expanded="false">
+          ☰ Menu
+        </button>
+
+        <span class="muted">Personal Expense Tracker</span>
+
+        <span class="user-avatar">
+          {{ user.username|first|upper }}
+        </span>
+      </header>
+
+      {% block content %}{% endblock %}
+
+    </main>
+  </div>
+
+  {% else %}
+
+  <header class="public-header">
+    <a class="brand" href="{% url 'home' %}">
+      Personal Expense Tracker
+    </a>
+
+    <button type="button" class="button secondary" data-theme-toggle>
+      Dark mode
+    </button>
+  </header>
+
+  <main class="public-content">
+    {% block public_content %}{% endblock %}
+  </main>
+
+  {% endif %}
+
+</body>
+
+</html>
