@@ -160,6 +160,7 @@ before adding another expense:
 Existing development records remained available after
 the automated test suite completed.
 
+
 ## 8. Manual Frontend Testing
 
 | Component | Status |
@@ -174,8 +175,9 @@ the automated test suite completed.
 | CSV download request | Verified |
 | Theme persistence after refresh | Pending confirmation |
 | Mobile sidebar closing | Pending confirmation |
-| Persistence after latest expense and server restart | Pending confirmation |
-| Fresh clone installation | Pending confirmation |
+| Database persistence in fresh installation | Verified |
+| Fresh clone installation | Verified |
+
 
 ## 9. Reproducing the Tests
 
@@ -197,6 +199,95 @@ CSV export, authentication and user data isolation.
 
 Final manual verification and fresh installation testing
 are required before submission.
+
+Production load testing and comprehensive security
+auditing are outside the scope of this testing report.
+
+
+## 11. Fresh Clone Installation Verification
+
+Verification Date: December 6, 2026
+
+The repository was cloned into a separate directory with
+a newly created virtual environment and SQLite database.
+
+| Verification | Result |
+|---|---|
+| Repository cloning | Pass |
+| Virtual environment creation | Pass |
+| Dependency installation | Pass |
+| Database migrations | Pass |
+| Django system check | Pass |
+| Automated tests | 142/142 Passed |
+| Pending migrations | None |
+| Landing page | Pass |
+| User registration | Pass |
+| User login | Pass |
+| Budget creation | Pass |
+| Expense creation | Pass |
+| Dashboard loading | Pass |
+| Spending insights loading | Pass |
+
+### Recorded Terminal Output
+
+    Found 142 test(s).
+    System check identified no issues (0 silenced).
+    Ran 142 tests in 27.135s
+    OK
+    No changes detected
+
+The application was successfully installed and executed
+from a fresh GitHub clone without relying on the original
+project database or virtual environment.
+
+
+
+## 12. Database Persistence Verification
+
+The development server was stopped and restarted
+after creating an expense and setting a monthly budget
+in the fresh installation.
+
+| Metric | Value After Restart |
+|---|---:|
+| Expense count | 1 |
+| Expense title | breakfast |
+| Expense amount | Rs. 120 |
+| Monthly budget | Rs. 6000 |
+| Remaining budget (calculated) | Rs. 5880 |
+| Budget utilization (calculated) | 2% |
+
+### Recorded Database Output
+
+    Expenses: [('breakfast', 12000)]
+    Budgets: [(12, 2026, 600000)]
+
+The stored expense and budget records were successfully
+retrieved from the SQLite database after restarting
+the development server.
+
+Result: Passed.
+
+
+## 13. Conclusion
+
+All 142 automated tests passed successfully in both
+the original development environment and the fresh
+installation environment.
+
+The tested functionality includes expense management,
+budget management, financial calculations, filtering,
+CSV export, authentication and user data isolation.
+
+Fresh clone installation, dependency installation,
+database migrations and database persistence were
+successfully verified.
+
+The application is suitable for local demonstration
+and technical assessment based on the completed tests.
+
+Theme persistence and mobile sidebar closing require
+additional manual confirmation.
 
 Production load testing and comprehensive security
 auditing are outside the scope of this testing report.
