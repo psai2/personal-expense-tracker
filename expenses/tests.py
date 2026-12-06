@@ -1,7 +1,8 @@
 
 from datetime import date
 from decimal import Decimal
-
+from django.test import Client
+from django.urls import reverse
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -173,3 +174,345 @@ class ExpenseModelTests(TestCase):
         self.assertFalse(
             User.objects.filter(id=user_id).exists()
         )
+
+class ExpenseCRUDTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='crud_student',
+            password='TestPass@123'
+        )
+
+        self.other_user = User.objects.create_user(
+            username='other_student',
+            password='TestPass@123'
+        )
+
+        self.expense = Expense.objects.create(
+            user=self.user,
+            title='Lunch',
+            amount_paise=30000,
+            category='Food',
+            expense_date=date(2026, 12, 1)
+        )
+
+        self.client.force_login(self.user)
+
+        self.list_url = reverse('expense_list')
+        self.add_url = reverse('add_expense')
+
+        self.edit_url = reverse(
+            'edit_expense',
+            args=[self.expense.pk]
+        )
+
+        self.delete_url = reverse(
+            'delete_expense',
+            args=[self.expense.pk]
+        )
+
+        self.data = {
+            'title': 'Bus Pass',
+            'amount': '800.00',
+            'category': 'Travel',
+            'expense_date': '2026-12-01',
+            'description': 'Monthly bus pass'
+        }
+
+    def test_expense_list(self):
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Lunch')
+
+    def test_expense_list_owner_isolation(self):
+        Expense.objects.create(
+            user=self.other_user,
+            title='Private Expense',
+            amount_paise=50000,
+            category='Food',
+            expense_date=date(2026, 12, 1)
+        )
+
+        response = self.client.get(self.list_url)
+
+        self.assertContains(response, 'Lunch')
+        self.assertNotContains(response, 'Private Expense')
+
+    def test_add_expense(self):
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+
+        expense = Expense.objects.get(title='Bus Pass')
+
+        self.assertEqual(expense.amount_paise, 80000)
+        self.assertEqual(expense.user, self.user)
+
+    def test_amount_precision(self):
+        self.data['amount'] = '99.99'
+
+        self.client.post(self.add_url, self.data)
+
+        expense = Expense.objects.get(title='Bus Pass')
+
+        self.assertEqual(expense.amount_paise, 9999)
+
+    def test_invalid_amount(self):
+        for amount in ['0', '-50', '10.999']:
+            with self.subTest(amount=amount):
+                self.data['amount'] = amount
+
+                response = self.client.post(
+                    self.add_url, self.data
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'errorlist')
+                self.assertEqual(Expense.objects.count(), 1)
+
+    def test_blank_title(self):
+        self.data['title'] = '   '
+
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertContains(response, 'errorlist')
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_invalid_date(self):
+        self.data['expense_date'] = '2026-02-30'
+
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertContains(response, 'errorlist')
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_edit_expense(self):
+        response = self.client.post(
+            self.edit_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+
+        self.expense.refresh_from_db()
+
+        self.assertEqual(self.expense.title, 'Bus Pass')
+        self.assertEqual(self.expense.amount_paise, 80000)
+        self.assertEqual(self.expense.user, self.user)
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_delete_confirmation(self):
+        response = self.client.get(self.delete_url)
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertTrue(
+            Expense.objects.filter(
+                pk=self.expense.pk
+            ).exists()
+        )
+
+    def test_delete_expense(self):
+        response = self.client.post(self.delete_url)
+
+        self.assertRedirects(response, self.list_url)
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_duplicate_warning(self):
+        self.data.update({
+            'title': '  LUNCH  ',
+            'amount': '300.00',
+            'category': 'Food'
+        })
+
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertContains(
+            response, 'Possible duplicate expense'
+        )
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_confirm_duplicate(self):
+        self.data.update({
+            'title': 'Lunch',
+            'amount': '300.00',
+            'category': 'Food'
+        })
+
+        warning = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertContains(
+            warning, 'Possible duplicate expense'
+        )
+
+        self.data['confirm_duplicate'] = 'yes'
+
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+        self.assertEqual(Expense.objects.count(), 2)
+
+    def test_cancel_duplicate(self):
+        self.data.update({
+            'title': 'Lunch',
+            'amount': '300.00',
+            'category': 'Food'
+        })
+
+        self.client.post(self.add_url, self.data)
+        self.client.get(self.list_url)
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_edit_self_exclusion(self):
+        self.data.update({
+            'title': 'Lunch',
+            'amount': '300.00',
+            'category': 'Food'
+        })
+
+        response = self.client.post(
+            self.edit_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_duplicate_edit_confirmation(self):
+        Expense.objects.create(
+            user=self.user,
+            title='Bus Pass',
+            amount_paise=80000,
+            category='Travel',
+            expense_date=date(2026, 12, 1)
+        )
+
+        response = self.client.post(
+            self.edit_url, self.data
+        )
+
+        self.assertContains(
+            response, 'Possible duplicate expense'
+        )
+
+        self.expense.refresh_from_db()
+
+        self.assertEqual(self.expense.amount_paise, 30000)
+
+        self.data['confirm_duplicate'] = 'yes'
+
+        response = self.client.post(
+            self.edit_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+
+        self.expense.refresh_from_db()
+
+        self.assertEqual(self.expense.amount_paise, 80000)
+        self.assertEqual(Expense.objects.count(), 2)
+
+    def test_duplicate_different_owner(self):
+        self.client.force_login(self.other_user)
+
+        self.data.update({
+            'title': 'Lunch',
+            'amount': '300.00',
+            'category': 'Food'
+        })
+
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+
+        self.assertTrue(
+            Expense.objects.filter(
+                user=self.other_user,
+                title='Lunch'
+            ).exists()
+        )
+
+    def test_unauthorized_edit(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(self.edit_url)
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.post(
+            self.edit_url, self.data
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.expense.refresh_from_db()
+
+        self.assertEqual(self.expense.title, 'Lunch')
+
+    def test_unauthorized_delete(self):
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(self.delete_url)
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.post(self.delete_url)
+        self.assertEqual(response.status_code, 404)
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_anonymous_access(self):
+        self.client.logout()
+
+        for url in [
+            self.list_url,
+            self.add_url,
+            self.edit_url,
+            self.delete_url
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 302)
+
+    def test_csrf_protection(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+
+        for url in [
+            self.add_url,
+            self.edit_url,
+            self.delete_url
+        ]:
+            with self.subTest(url=url):
+                response = client.post(url, self.data)
+
+                self.assertEqual(response.status_code, 403)
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_owner_cannot_be_changed(self):
+        self.data['user'] = self.other_user.pk
+
+        response = self.client.post(
+            self.add_url, self.data
+        )
+
+        self.assertRedirects(response, self.list_url)
+
+        expense = Expense.objects.get(title='Bus Pass')
+
+        self.assertEqual(expense.user, self.user)

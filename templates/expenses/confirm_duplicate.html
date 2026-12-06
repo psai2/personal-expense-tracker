@@ -1,0 +1,110 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>
+    Duplicate Expense | Personal Expense Tracker
+  </title>
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+
+<body>
+
+  <h1>Personal Expense Tracker</h1>
+
+  <h2 style="color: #b45309;">
+    Possible duplicate expense
+  </h2>
+
+  <p>
+    You have already recorded a similar expense.
+  </p>
+
+  <table border="1" cellpadding="10" style="margin: 20px auto;">
+
+    <thead>
+      <tr>
+        <th>Details</th>
+        <th>Existing Expense</th>
+        <th>Submitted Expense</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <tr>
+        <td>Title</td>
+        <td>{{ duplicate.title }}</td>
+        <td>{{ expense.title }}</td>
+      </tr>
+
+      <tr>
+        <td>Amount</td>
+        <td>
+          ₹{{ duplicate.amount|floatformat:2 }}
+        </td>
+        <td>
+          ₹{{ expense.amount|floatformat:2 }}
+        </td>
+      </tr>
+
+      <tr>
+        <td>Category</td>
+        <td>{{ duplicate.category }}</td>
+        <td>{{ expense.category }}</td>
+      </tr>
+
+      <tr>
+        <td>Date</td>
+        <td>
+          {{ duplicate.expense_date|date:"d M Y" }}
+        </td>
+        <td>
+          {{ expense.expense_date|date:"d M Y" }}
+        </td>
+      </tr>
+
+      <tr>
+        <td>Description</td>
+        <td>
+          {{ duplicate.description|default:"-" }}
+        </td>
+        <td>
+          {{ expense.description|default:"-" }}
+        </td>
+      </tr>
+    </tbody>
+
+  </table>
+
+  <p>Do you still want to save this expense?</p>
+
+  <form method="POST">
+
+    {% csrf_token %}
+
+    {% for field in form %}
+    {{ field.as_hidden }}
+    {% endfor %}
+
+    <button type="submit" name="confirm_duplicate" value="yes">
+      Save Anyway
+    </button>
+
+    <a href="{% url 'expense_list' %}">
+      Cancel
+    </a>
+
+  </form>
+
+  <script src="{% static 'js/script.js' %}"></script>
+
+</body>
+
+</html>
