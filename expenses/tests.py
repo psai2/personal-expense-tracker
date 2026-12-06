@@ -1,4 +1,3 @@
-
 from datetime import date
 from decimal import Decimal
 from django.test import Client
@@ -6,7 +5,8 @@ from django.urls import reverse
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
-
+import csv
+from io import StringIO
 from budgets.models import MonthlyBudget
 from .services import get_dashboard_summary
 
@@ -223,7 +223,7 @@ class ExpenseCRUDTests(TestCase):
         }
 
     def test_expense_list(self):
-        response = self.client.get(self.list_url)
+        response = self.client.get(self.list_url, {'month': 12, 'year': 2026})
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Lunch')
@@ -237,7 +237,7 @@ class ExpenseCRUDTests(TestCase):
             expense_date=date(2026, 12, 1)
         )
 
-        response = self.client.get(self.list_url)
+        response = self.client.get(self.list_url, {'month': 12, 'year': 2026})
 
         self.assertContains(response, 'Lunch')
         self.assertNotContains(response, 'Private Expense')
@@ -247,7 +247,7 @@ class ExpenseCRUDTests(TestCase):
             self.add_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
 
         expense = Expense.objects.get(title='Bus Pass')
 
@@ -301,7 +301,7 @@ class ExpenseCRUDTests(TestCase):
             self.edit_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
 
         self.expense.refresh_from_db()
 
@@ -324,7 +324,7 @@ class ExpenseCRUDTests(TestCase):
     def test_delete_expense(self):
         response = self.client.post(self.delete_url)
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
         self.assertEqual(Expense.objects.count(), 0)
 
     def test_duplicate_warning(self):
@@ -365,7 +365,7 @@ class ExpenseCRUDTests(TestCase):
             self.add_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
         self.assertEqual(Expense.objects.count(), 2)
 
     def test_cancel_duplicate(self):
@@ -376,7 +376,7 @@ class ExpenseCRUDTests(TestCase):
         })
 
         self.client.post(self.add_url, self.data)
-        self.client.get(self.list_url)
+        self.client.get(self.list_url, {'month': 12, 'year': 2026})
 
         self.assertEqual(Expense.objects.count(), 1)
 
@@ -391,7 +391,7 @@ class ExpenseCRUDTests(TestCase):
             self.edit_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
         self.assertEqual(Expense.objects.count(), 1)
 
     def test_duplicate_edit_confirmation(self):
@@ -421,7 +421,7 @@ class ExpenseCRUDTests(TestCase):
             self.edit_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
 
         self.expense.refresh_from_db()
 
@@ -441,7 +441,7 @@ class ExpenseCRUDTests(TestCase):
             self.add_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
 
         self.assertTrue(
             Expense.objects.filter(
@@ -514,7 +514,7 @@ class ExpenseCRUDTests(TestCase):
             self.add_url, self.data
         )
 
-        self.assertRedirects(response, self.list_url)
+        self.assertRedirects(response, self.list_url + '?month=12&year=2026')
 
         expense = Expense.objects.get(title='Bus Pass')
 
@@ -856,3 +856,404 @@ class DashboardTests(TestCase):
         self.assertEqual(
             response.status_code, 302
         )
+
+
+class ExpenseFilterTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+
+        cls.user = User.objects.create_user(
+            username='filter_student',
+            password='TestPass@123'
+        )
+
+        cls.other_user = User.objects.create_user(
+            username='other_filter_student',
+            password='TestPass@123'
+        )
+
+        records = [
+            ('Lunch', 25000, 'Food', date(2026, 12, 1)),
+            ('Bus Pass', 80000, 'Travel', date(2026, 12, 2)),
+            ('Movie', 35000, 'Entertainment', date(2026, 12, 3)),
+            ('Groceries', 120000, 'Food', date(2026, 12, 4)),
+            ('Internet', 70000, 'Bills', date(2026, 12, 5)),
+            ('January Lunch', 30000, 'Food', date(2027, 1, 1))
+        ]
+
+        for title, amount, category, expense_date in records:
+
+            Expense.objects.create(
+                user=cls.user,
+                title=title,
+                amount_paise=amount,
+                category=category,
+                expense_date=expense_date
+            )
+
+        Expense.objects.create(
+            user=cls.other_user,
+            title='Private Expense',
+            amount_paise=900000,
+            category='Food',
+            expense_date=date(2026, 12, 1)
+        )
+
+    def setUp(self):
+
+        self.client.force_login(self.user)
+
+        self.url = reverse('expense_list')
+
+        self.export_url = reverse('export_expenses')
+
+    def get_expenses(self, **filters):
+
+        params = {
+            'month': 12,
+            'year': 2026
+        }
+
+        params.update(filters)
+
+        return self.client.get(self.url, params)
+
+    def test_month_filter(self):
+
+        response = self.get_expenses()
+
+        self.assertEqual(
+            response.context['total_expenses'], 5
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('3300')
+        )
+
+    def test_search_title(self):
+
+        response = self.get_expenses(search='LUNCH')
+
+        self.assertEqual(
+            response.context['total_expenses'], 1
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('250')
+        )
+
+    def test_search_category(self):
+
+        response = self.get_expenses(search='food')
+
+        self.assertEqual(
+            response.context['total_expenses'], 2
+        )
+
+    def test_category_filter(self):
+
+        response = self.get_expenses(category='Food')
+
+        self.assertEqual(
+            response.context['total_expenses'], 2
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('1450')
+        )
+
+    def test_date_range(self):
+
+        response = self.get_expenses(
+            start_date='2026-12-02',
+            end_date='2026-12-04'
+        )
+
+        self.assertEqual(
+            response.context['total_expenses'], 3
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('2350')
+        )
+
+    def test_cross_month_date_range(self):
+
+        response = self.get_expenses(
+            start_date='2026-12-01',
+            end_date='2027-01-01'
+        )
+
+        self.assertEqual(
+            response.context['total_expenses'], 6
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('3600')
+        )
+
+    def test_invalid_date_range(self):
+
+        response = self.get_expenses(
+            start_date='2026-12-10',
+            end_date='2026-12-01'
+        )
+
+        self.assertFalse(
+            response.context['filter_form'].is_valid()
+        )
+
+        self.assertContains(
+            response,
+            'Start date cannot be after end date.'
+        )
+
+    def test_invalid_date(self):
+
+        response = self.get_expenses(
+            start_date='2026-02-30'
+        )
+
+        self.assertFalse(
+            response.context['filter_form'].is_valid()
+        )
+
+    def test_invalid_category(self):
+
+        response = self.get_expenses(
+            category='Invalid'
+        )
+
+        self.assertFalse(
+            response.context['filter_form'].is_valid()
+        )
+
+    def test_combined_filters(self):
+
+        response = self.get_expenses(
+            search='Groceries',
+            category='Food'
+        )
+
+        self.assertEqual(
+            response.context['total_expenses'], 1
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('1200')
+        )
+
+    def test_no_matching_expenses(self):
+
+        response = self.get_expenses(
+            search='Nonexistent Expense'
+        )
+
+        self.assertEqual(
+            response.context['total_expenses'], 0
+        )
+
+        self.assertContains(
+            response, 'No matching expenses found.'
+        )
+
+    def test_sorting(self):
+
+        expected = {
+            'newest': 'Internet',
+            'oldest': 'Lunch',
+            'highest': 'Groceries',
+            'lowest': 'Lunch'
+        }
+
+        for sort, title in expected.items():
+
+            with self.subTest(sort=sort):
+
+                response = self.get_expenses(sort=sort)
+
+                self.assertEqual(
+                    response.context['expenses'][0].title,
+                    title
+                )
+
+    def test_pagination(self):
+
+        for number in range(7):
+
+            Expense.objects.create(
+                user=self.user,
+                title=f'Extra Expense {number}',
+                amount_paise=10000,
+                category='Others',
+                expense_date=date(2026, 12, 6)
+            )
+
+        response = self.get_expenses()
+
+        self.assertEqual(
+            len(response.context['expenses']), 10
+        )
+
+        self.assertEqual(
+            response.context['total_expenses'], 12
+        )
+
+        self.assertEqual(
+            response.context['total_amount'],
+            Decimal('4000')
+        )
+
+        response = self.get_expenses(page=2)
+
+        self.assertEqual(
+            len(response.context['expenses']), 2
+        )
+
+    def test_user_isolation(self):
+
+        response = self.get_expenses(
+            search='Private Expense'
+        )
+
+        self.assertEqual(
+            response.context['total_expenses'], 0
+        )
+
+    def test_csv_export(self):
+
+        response = self.client.get(
+            self.export_url,
+            {'month': 12, 'year': 2026}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            'text/csv',
+            response['Content-Type']
+        )
+
+        self.assertIn(
+            'expenses_2026_12.csv',
+            response['Content-Disposition']
+        )
+
+        content = response.content.decode('utf-8-sig')
+
+        rows = list(csv.reader(StringIO(content)))
+
+        self.assertEqual(len(rows), 6)
+
+        self.assertEqual(
+            rows[0],
+            [
+                'Title',
+                'Amount (INR)',
+                'Category',
+                'Date',
+                'Description'
+            ]
+        )
+
+        self.assertNotIn('Private Expense', content)
+
+    def test_filtered_csv_export(self):
+
+        response = self.client.get(
+            self.export_url,
+            {
+                'month': 12,
+                'year': 2026,
+                'category': 'Food'
+            }
+        )
+
+        content = response.content.decode('utf-8-sig')
+
+        rows = list(csv.reader(StringIO(content)))
+
+        self.assertEqual(len(rows), 3)
+
+        self.assertTrue(
+            all(row[2] == 'Food' for row in rows[1:])
+        )
+
+    def test_csv_formula_protection(self):
+
+        Expense.objects.create(
+            user=self.user,
+            title='=1+1',
+            amount_paise=10000,
+            category='Others',
+            expense_date=date(2026, 12, 6)
+        )
+
+        response = self.client.get(
+            self.export_url,
+            {
+                'month': 12,
+                'year': 2026,
+                'category': 'Others'
+            }
+        )
+
+        content = response.content.decode('utf-8-sig')
+
+        rows = list(csv.reader(StringIO(content)))
+
+        self.assertEqual(rows[1][0], "'=1+1")
+
+    def test_invalid_csv_filters(self):
+
+        response = self.client.get(
+            self.export_url,
+            {
+                'start_date': '2026-12-10',
+                'end_date': '2026-12-01'
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_anonymous_export(self):
+
+        self.client.logout()
+
+        response = self.client.get(self.export_url)
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_csv_exports_all_matching_records(self):
+
+        for number in range(7):
+
+            Expense.objects.create(
+                user=self.user,
+                title=f'Extra Expense {number}',
+                amount_paise=10000,
+                category='Others',
+                expense_date=date(2026, 12, 6)
+            )
+
+        response = self.client.get(
+            self.export_url,
+            {
+                'month': 12,
+                'year': 2026,
+                'page': 2
+            }
+        )
+
+        content = response.content.decode('utf-8-sig')
+
+        rows = list(csv.reader(StringIO(content)))
+
+        self.assertEqual(len(rows), 13)

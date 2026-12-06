@@ -1,11 +1,11 @@
-
 from .models import Expense
-
 from decimal import Decimal
 from django.db.models import Sum, Count
-
 from .models import Expense, ExpenseCategory
 from budgets.services import get_budget_summary
+from django.db.models import Q
+from budgets.services import get_selected_month
+from .forms import ExpenseFilterForm
 
 
 def find_duplicate_expense(expense):
@@ -106,3 +106,82 @@ def get_dashboard_summary(user, month, year):
         'highest_categories': highest_categories,
         'recent_expenses': expenses[:5]
     }
+
+
+def get_filtered_expenses(request):
+
+    month, year = get_selected_month(request)
+
+    form = ExpenseFilterForm(request.GET)
+
+    expenses = Expense.objects.filter(
+        user=request.user
+    )
+
+    if not form.is_valid():
+
+        return expenses.none(), form, month, year
+
+    search = form.cleaned_data.get('search')
+    category = form.cleaned_data.get('category')
+    start_date = form.cleaned_data.get('start_date')
+    end_date = form.cleaned_data.get('end_date')
+    sort = form.cleaned_data.get('sort')
+
+    if start_date or end_date:
+
+        if start_date:
+            expenses = expenses.filter(
+                expense_date__gte=start_date
+            )
+
+        if end_date:
+            expenses = expenses.filter(
+                expense_date__lte=end_date
+            )
+
+    else:
+
+        expenses = expenses.filter(
+            expense_date__month=month,
+            expense_date__year=year
+        )
+
+    if search:
+
+        expenses = expenses.filter(
+            Q(title__icontains=search) |
+            Q(category__icontains=search)
+        )
+
+    if category:
+
+        expenses = expenses.filter(
+            category=category
+        )
+
+    if sort == 'oldest':
+
+        expenses = expenses.order_by(
+            'expense_date', 'id'
+        )
+
+    elif sort == 'highest':
+
+        expenses = expenses.order_by(
+            '-amount_paise', '-expense_date', '-id'
+        )
+
+    elif sort == 'lowest':
+
+        expenses = expenses.order_by(
+            'amount_paise', '-expense_date', '-id'
+        )
+
+    else:
+
+        expenses = expenses.order_by(
+            '-expense_date', '-id'
+        )
+
+    return expenses, form, month, year

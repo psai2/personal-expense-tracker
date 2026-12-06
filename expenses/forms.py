@@ -1,7 +1,9 @@
 import unicodedata
 from decimal import Decimal
 from django import forms
-from .models import Expense
+
+from .models import Expense, ExpenseCategory
+
 
 
 class ExpenseForm(forms.ModelForm):
@@ -99,3 +101,62 @@ class ExpenseForm(forms.ModelForm):
             expense.save()
 
         return expense
+
+
+class ExpenseFilterForm(forms.Form):
+
+    search = forms.CharField(
+        required=False,
+        max_length=100,
+        widget=forms.TextInput(
+            attrs={'placeholder': 'Search expenses'}
+        )
+    )
+
+    category = forms.ChoiceField(
+        required=False,
+        choices=[
+            ('', 'All Categories')
+        ] + list(ExpenseCategory.choices)
+    )
+
+    start_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(
+            attrs={'type': 'date'}
+        )
+    )
+
+    end_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(
+            attrs={'type': 'date'}
+        )
+    )
+
+    sort = forms.ChoiceField(
+        required=False,
+        choices=[
+            ('newest', 'Newest first'),
+            ('oldest', 'Oldest first'),
+            ('highest', 'Highest amount'),
+            ('lowest', 'Lowest amount')
+        ]
+    )
+
+    def clean(self):
+
+        cleaned_data = super().clean()
+
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+
+        if start_date and end_date:
+
+            if start_date > end_date:
+
+                raise forms.ValidationError(
+                    'Start date cannot be after end date.'
+                )
+
+        return cleaned_data

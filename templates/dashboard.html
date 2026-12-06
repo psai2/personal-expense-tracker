@@ -222,11 +222,12 @@
     </a>
   </p>
 
-  <p>
-    <a href="{% url 'expense_list' %}">
-      View My Expenses
-    </a>
-  </p>
+<p>
+  <a href="{% url 'expense_list' %}?month={{ month }}&year={{ year }}">
+    View My Expenses
+  </a>
+</p>
+
 
   <p>
     <a href="{% url 'home' %}">
