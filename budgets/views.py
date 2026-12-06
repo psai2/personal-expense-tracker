@@ -6,6 +6,9 @@ from django.db import transaction
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from .services import get_spending_insights
+from expenses.services import get_dashboard_summary
+
 from .models import MonthlyBudget
 from .forms import MonthlyBudgetForm
 from .services import get_selected_month, get_budget_summary
@@ -79,5 +82,32 @@ def monthly_budget(request):
     return render(
         request,
         'budgets/budget.html',
+        context
+    )
+
+
+@login_required
+def spending_insights(request):
+
+    month, year = get_selected_month(request)
+
+    summary = get_dashboard_summary(
+        request.user, month, year
+    )
+
+    insights = get_spending_insights(
+        request.user, month, year
+    )
+
+    context = {
+        'month': month,
+        'year': year,
+        'summary': summary,
+        'insights': insights
+    }
+
+    return render(
+        request,
+        'budgets/insights.html',
         context
     )

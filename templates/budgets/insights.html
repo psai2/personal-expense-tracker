@@ -1,0 +1,215 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Spending Insights | Personal Expense Tracker</title>
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+</head>
+
+<body>
+
+  <h1>Personal Expense Tracker</h1>
+
+  <h2>Spending Insights</h2>
+
+  <form method="GET">
+
+    <label>Month:</label>
+
+    <input type="number" name="month" min="1" max="12" value="{{ month }}" required>
+
+    <label>Year:</label>
+
+    <input type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+
+    <button type="submit">
+      View Insights
+    </button>
+
+  </form>
+
+  <hr>
+
+  <h2>Monthly Overview — {{ month }}/{{ year }}</h2>
+
+  <p>
+    Total spent:
+    ₹{{ summary.total_spent|floatformat:2 }}
+  </p>
+
+  <p>
+    Total expenses:
+    {{ summary.total_expenses }}
+  </p>
+
+  {% if insights.is_current_month %}
+
+  <p>
+    Days remaining after today:
+    {{ insights.remaining_days }}
+  </p>
+
+  <h3>Expected spending by month end</h3>
+
+  <p>
+    ₹{{ insights.projected_spending|floatformat:2 }}
+  </p>
+
+  <p>
+    This estimate is based on your average
+    daily spending so far.
+  </p>
+
+  {% if summary.budget_summary.budget %}
+
+  <h3>Money you can spend each day</h3>
+
+  <p>
+    ₹{{ insights.daily_allowance|floatformat:2 }}
+  </p>
+
+  {% if insights.remaining_days == 0 %}
+
+  <p>
+    Today is the last day of this month.
+    No future daily allowance is calculated.
+  </p>
+
+  {% endif %}
+
+  <h3>Are you spending too fast?</h3>
+
+  <p>
+    Month completed:
+    {{ insights.month_completed|floatformat:2 }}%
+  </p>
+
+  <p>
+    Budget used:
+    {{ insights.budget_used|floatformat:2 }}%
+  </p>
+
+  <p>
+    Spending pace:
+    {{ insights.pace_status }}
+  </p>
+
+  {% if insights.projected_excess > 0 %}
+
+  <p style="color: red;">
+    If you keep spending like this,
+    you may exceed your budget by
+    ₹{{ insights.projected_excess|floatformat:2 }}.
+  </p>
+
+  {% else %}
+
+  <p style="color: green;">
+    Your estimated spending is within your budget.
+  </p>
+
+  {% endif %}
+
+  {% else %}
+
+  <p>
+    Set a monthly budget to see your daily
+    allowance and spending pace.
+  </p>
+
+  <a href="{% url 'monthly_budget' %}?month={{ month }}&year={{ year }}">
+    Set Monthly Budget
+  </a>
+
+  {% endif %}
+
+  {% else %}
+
+  <p>
+    Daily allowance and spending forecasts
+    are available only for the current month.
+  </p>
+
+  {% endif %}
+
+  <hr>
+
+  <h2>Where your money goes</h2>
+
+  <table border="1" cellpadding="10" style="margin: 20px auto;">
+
+    <thead>
+
+      <tr>
+        <th>Category</th>
+        <th>Amount</th>
+        <th>Expenses</th>
+        <th>Percentage</th>
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      {% for item in summary.category_totals %}
+
+      <tr>
+
+        <td>{{ item.category }}</td>
+
+        <td>
+          ₹{{ item.amount|floatformat:2 }}
+        </td>
+
+        <td>{{ item.count }}</td>
+
+        <td>
+          {{ item.percentage|floatformat:2 }}%
+        </td>
+
+      </tr>
+
+      {% endfor %}
+
+    </tbody>
+
+  </table>
+
+  <p>
+
+    Most money spent on:
+
+    {% if summary.highest_categories %}
+
+    {{ summary.highest_categories|join:", " }}
+
+    {% else %}
+
+    No spending yet
+
+    {% endif %}
+
+  </p>
+
+  <p>
+
+    <a href="{% url 'dashboard' %}?month={{ month }}&year={{ year }}">
+      Back to Dashboard
+    </a>
+
+  </p>
+
+  <script src="{% static 'js/script.js' %}"></script>
+
+</body>
+
+</html>

@@ -95,6 +95,38 @@
   </p>
 
   <hr>
+<h2>Spending Insights</h2>
+
+{% if insights.is_current_month %}
+
+<p>
+  Expected spending by month end:
+  ₹{{ insights.projected_spending|floatformat:2 }}
+</p>
+
+{% if summary.budget_summary.budget %}
+
+<p>
+  Money you can spend each day:
+  ₹{{ insights.daily_allowance|floatformat:2 }}
+</p>
+
+<p>
+  Spending pace:
+  {{ insights.pace_status }}
+</p>
+
+{% endif %}
+
+{% endif %}
+
+<p>
+  <a href="{% url 'spending_insights' %}?month={{ month }}&year={{ year }}">
+    View Spending Insights
+  </a>
+</p>
+
+<hr>
 
   <h2>Where your money goes</h2>
 

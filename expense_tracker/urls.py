@@ -20,6 +20,8 @@ from django.urls import path, include
 from django.views.generic import TemplateView
 from expenses.views import dashboard
 
+from budgets.views import spending_insights
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -28,4 +30,6 @@ urlpatterns = [
     path('dashboard/', dashboard, name='dashboard'),
     path('expenses/', include('expenses.urls')),
     path('budgets/', include('budgets.urls')),
+    path('insights/', spending_insights, name='spending_insights'),
+
 ]

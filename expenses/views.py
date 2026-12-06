@@ -8,8 +8,9 @@ from .forms import ExpenseForm
 from budgets.services import get_selected_month
 from .services import get_dashboard_summary
 
+from budgets.services import get_spending_insights
 
-@login_required
+
 
 @login_required
 def dashboard(request):
@@ -17,15 +18,18 @@ def dashboard(request):
     month, year = get_selected_month(request)
 
     summary = get_dashboard_summary(
-        request.user,
-        month,
-        year
+        request.user, month, year
+    )
+
+    insights = get_spending_insights(
+        request.user, month, year
     )
 
     context = {
         'month': month,
         'year': year,
-        'summary': summary
+        'summary': summary,
+        'insights': insights
     }
 
     return render(
