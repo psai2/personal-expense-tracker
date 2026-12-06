@@ -163,4 +163,3 @@ def delete_expense(request, pk):
         'expenses/confirm_delete.html',
         context
     )
-
