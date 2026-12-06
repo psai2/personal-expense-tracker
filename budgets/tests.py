@@ -2,7 +2,11 @@ from decimal import Decimal
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
-
+from datetime import date
+from django.urls import reverse
+from django.test import Client
+from expenses.models import Expense
+from .services import get_budget_summary
 from .models import MonthlyBudget
 
 
@@ -247,3 +251,215 @@ class MonthlyBudgetModelTests(TestCase):
         self.assertFalse(
             User.objects.filter(id=user_id).exists()
         )
+
+class MonthlyBudgetViewTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+
+        cls.user = User.objects.create_user(
+            username='budget_student',
+            password='TestPass@123'
+        )
+
+        cls.other_user = User.objects.create_user(
+            username='other_budget_student',
+            password='TestPass@123'
+        )
+
+        Expense.objects.create(
+            user=cls.user,
+            title='Groceries',
+            amount_paise=110000,
+            category='Food',
+            expense_date=date(2026, 12, 1)
+        )
+
+    def setUp(self):
+
+        self.client.force_login(self.user)
+
+        self.url = reverse('monthly_budget')
+
+        self.data = {
+            'month': 12,
+            'year': 2026,
+            'amount': '4500.00'
+        }
+
+    def test_budget_page(self):
+        response = self.client.get(
+            self.url,
+            {'month': 12, 'year': 2026}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response, 'No budget set for this month.'
+        )
+
+    def test_create_budget(self):
+
+        response = self.client.post(self.url, self.data)
+
+        self.assertRedirects(
+            response,
+            self.url + '?month=12&year=2026'
+        )
+
+        budget = MonthlyBudget.objects.get(user=self.user)
+
+        self.assertEqual(budget.amount_paise, 450000)
+
+    def test_update_budget(self):
+
+        self.client.post(self.url, self.data)
+
+        self.data['amount'] = '5000.00'
+
+        self.client.post(self.url, self.data)
+
+        budgets = MonthlyBudget.objects.filter(user=self.user)
+
+        self.assertEqual(budgets.count(), 1)
+        self.assertEqual(budgets.first().amount_paise, 500000)
+
+    def test_budget_calculation(self):
+
+        self.client.post(self.url, self.data)
+
+        summary = get_budget_summary(self.user, 12, 2026)
+
+        self.assertEqual(summary['spent'], Decimal('1100'))
+        self.assertEqual(summary['remaining'], Decimal('3400'))
+        self.assertEqual(summary['status'], 'Safe')
+
+    def test_budget_exceeded(self):
+
+        self.data['amount'] = '1000.00'
+
+        response = self.client.post(
+            self.url, self.data, follow=True
+        )
+
+        summary = get_budget_summary(self.user, 12, 2026)
+
+        self.assertEqual(summary['remaining'], Decimal('-100'))
+        self.assertEqual(summary['utilization'], Decimal('110'))
+        self.assertTrue(summary['exceeded'])
+
+        self.assertContains(
+            response, 'You have exceeded your monthly budget.'
+        )
+
+    def test_budget_fully_used(self):
+
+        self.data['amount'] = '1100.00'
+
+        self.client.post(self.url, self.data)
+
+        summary = get_budget_summary(self.user, 12, 2026)
+
+        self.assertEqual(summary['remaining'], Decimal('0'))
+        self.assertEqual(summary['status'], 'Budget fully used')
+        self.assertFalse(summary['exceeded'])
+
+    def test_invalid_amount(self):
+
+        for amount in ['0', '-500', '100.999']:
+            with self.subTest(amount=amount):
+
+                self.data['amount'] = amount
+
+                response = self.client.post(self.url, self.data)
+
+                self.assertContains(response, 'errorlist')
+                self.assertEqual(MonthlyBudget.objects.count(), 0)
+
+    def test_invalid_month_and_year(self):
+
+        for month, year in [(13, 2026), (12, 2101), (0, 2026)]:
+            with self.subTest(month=month, year=year):
+
+                self.data['month'] = month
+                self.data['year'] = year
+
+                response = self.client.post(self.url, self.data)
+
+                self.assertContains(response, 'errorlist')
+                self.assertEqual(MonthlyBudget.objects.count(), 0)
+
+    def test_month_isolation(self):
+
+        self.client.post(self.url, self.data)
+
+        self.data['month'] = 1
+        self.data['year'] = 2027
+
+        self.client.post(self.url, self.data)
+
+        summary = get_budget_summary(self.user, 1, 2027)
+
+        self.assertEqual(summary['spent'], Decimal('0'))
+        self.assertEqual(summary['remaining'], Decimal('4500'))
+        self.assertEqual(MonthlyBudget.objects.count(), 2)
+
+    def test_owner_isolation(self):
+
+        self.client.post(self.url, self.data)
+
+        self.client.force_login(self.other_user)
+
+        self.data['amount'] = '8000.00'
+
+        self.client.post(self.url, self.data)
+
+        summary = get_budget_summary(self.other_user, 12, 2026)
+
+        self.assertEqual(summary['spent'], Decimal('0'))
+        self.assertEqual(summary['remaining'], Decimal('8000'))
+
+        original = MonthlyBudget.objects.get(user=self.user)
+
+        self.assertEqual(original.amount_paise, 450000)
+
+    def test_budget_not_set(self):
+
+        summary = get_budget_summary(self.user, 12, 2026)
+
+        self.assertIsNone(summary['budget'])
+        self.assertIsNone(summary['remaining'])
+        self.assertIsNone(summary['utilization'])
+
+    def test_anonymous_access(self):
+
+        self.client.logout()
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_csrf_protection(self):
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+
+        response = client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(MonthlyBudget.objects.count(), 0)
+
+    def test_reduce_budget_below_spending(self):
+
+        self.client.post(self.url, self.data)
+
+        self.data['amount'] = '500.00'
+
+        self.client.post(self.url, self.data)
+
+        summary = get_budget_summary(self.user, 12, 2026)
+
+        self.assertEqual(summary['remaining'], Decimal('-600'))
+        self.assertTrue(summary['exceeded'])
+        self.assertEqual(Expense.objects.count(), 1)

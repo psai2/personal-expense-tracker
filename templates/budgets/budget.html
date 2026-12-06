@@ -1,0 +1,99 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Monthly Budget | Personal Expense Tracker</title>
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+
+<body>
+
+  <h1>Personal Expense Tracker</h1>
+
+  <h2>Monthly Budget</h2>
+
+  <form method="GET">
+
+    <label>Month:</label>
+    <input type="number" name="month" min="1" max="12" value="{{ month }}" required>
+
+    <label>Year:</label>
+    <input type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+
+    <button type="submit">View Budget</button>
+
+  </form>
+
+  <hr>
+
+  <h3>Budget Summary — {{ month }}/{{ year }}</h3>
+
+  <p>
+    Total spent:
+    ₹{{ summary.spent|floatformat:2 }}
+  </p>
+
+  {% if summary.budget %}
+
+  <p>
+    Monthly budget:
+    ₹{{ summary.budget.amount|floatformat:2 }}
+  </p>
+
+  <p>
+    Money remaining:
+    ₹{{ summary.remaining|floatformat:2 }}
+  </p>
+
+  <p>
+    Budget used:
+    {{ summary.utilization|floatformat:2 }}%
+  </p>
+
+  <p>
+    Status: {{ summary.status }}
+  </p>
+
+  {% if summary.exceeded %}
+  <p style="color: red;">
+    Warning: You have exceeded your monthly budget.
+  </p>
+  {% endif %}
+
+  {% else %}
+
+  <p>No budget set for this month.</p>
+
+  {% endif %}
+
+  <hr>
+
+  <h3>Set or Update Budget</h3>
+
+  <form method="POST">
+
+    {% csrf_token %}
+
+    {{ form.as_p }}
+
+    <button type="submit">Save Budget</button>
+
+  </form>
+
+  <p>
+    <a href="{% url 'dashboard' %}">
+      Back to Dashboard
+    </a>
+  </p>
+
+  <script src="{% static 'js/script.js' %}"></script>
+
+</body>
+
+</html>
