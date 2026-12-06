@@ -4,12 +4,15 @@
 <html lang="en">
 
 <head>
+
   <meta charset="UTF-8">
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>Dashboard | Personal Expense Tracker</title>
 
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
 </head>
 
 <body>
@@ -18,27 +21,195 @@
 
   <h2>Dashboard</h2>
 
-  <h3>Welcome, {{ user.username }}</h3>
+  <h3>Welcome {{ user.username }}</h3>
 
-  <p>Manage your expenses and monthly budget.</p>
+  <form method="GET">
+
+    <label>Month:</label>
+
+    <input type="number" name="month" min="1" max="12" value="{{ month }}" required>
+
+    <label>Year:</label>
+
+    <input type="number" name="year" min="2000" max="2100" value="{{ year }}" required>
+
+    <button type="submit">
+      View Dashboard
+    </button>
+
+  </form>
+
+  <hr>
+
+  <h2>Monthly Summary — {{ month }}/{{ year }}</h2>
+
+  <p>
+    Total spent:
+    ₹{{ summary.total_spent|floatformat:2 }}
+  </p>
+
+  <p>
+    Total expenses:
+    {{ summary.total_expenses }}
+  </p>
+
+  {% if summary.budget_summary.budget %}
+
+  <p>
+    Monthly budget:
+    ₹{{ summary.budget_summary.budget.amount|floatformat:2 }}
+  </p>
+
+  <p>
+    Money remaining:
+    ₹{{ summary.budget_summary.remaining|floatformat:2 }}
+  </p>
+
+  <p>
+    Budget used:
+    {{ summary.budget_summary.utilization|floatformat:2 }}%
+  </p>
+
+  <p>
+    Status: {{ summary.budget_summary.status }}
+  </p>
+
+  {% if summary.budget_summary.exceeded %}
+
+  <p style="color: red;">
+    Warning: You have exceeded your monthly budget.
+  </p>
+
+  {% endif %}
+
+  {% else %}
+
+  <p>No budget set for this month.</p>
+
+  {% endif %}
+
+  <p>
+    <a href="{% url 'monthly_budget' %}?month={{ month }}&year={{ year }}">
+      Manage Monthly Budget
+    </a>
+  </p>
+
+  <hr>
+
+  <h2>Where your money goes</h2>
+
+  <p>
+    Most money spent on:
+
+    {% if summary.highest_categories %}
+
+    {{ summary.highest_categories|join:", " }}
+
+    {% else %}
+
+    No spending yet
+
+    {% endif %}
+  </p>
+
+  <table border="1" cellpadding="10" style="margin: 20px auto;">
+
+    <thead>
+
+      <tr>
+        <th>Category</th>
+        <th>Amount</th>
+        <th>Expenses</th>
+        <th>Percentage</th>
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      {% for item in summary.category_totals %}
+
+      <tr>
+        <td>{{ item.category }}</td>
+        <td>₹{{ item.amount|floatformat:2 }}</td>
+        <td>{{ item.count }}</td>
+        <td>{{ item.percentage|floatformat:2 }}%</td>
+      </tr>
+
+      {% endfor %}
+
+    </tbody>
+
+  </table>
+
+  <hr>
+
+  <h2>Recent Expenses</h2>
+
+  {% if summary.recent_expenses %}
+
+  <table border="1" cellpadding="10" style="margin: 20px auto;">
+
+    <thead>
+
+      <tr>
+        <th>Title</th>
+        <th>Amount</th>
+        <th>Category</th>
+        <th>Date</th>
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      {% for expense in summary.recent_expenses %}
+
+      <tr>
+        <td>{{ expense.title }}</td>
+        <td>₹{{ expense.amount|floatformat:2 }}</td>
+        <td>{{ expense.category }}</td>
+        <td>{{ expense.expense_date|date:"d M Y" }}</td>
+      </tr>
+
+      {% endfor %}
+
+    </tbody>
+
+  </table>
+
+  {% else %}
+
+  <p>No expenses yet.</p>
+
+  {% endif %}
+
+  <p>
+    <a href="{% url 'add_expense' %}">
+      Add Expense
+    </a>
+  </p>
+
   <p>
     <a href="{% url 'expense_list' %}">
       View My Expenses
     </a>
   </p>
-<p>
-  <a href="{% url 'monthly_budget' %}">
-    Manage Monthly Budget
-  </a>
-</p>
 
-
-
-  <a href="{% url 'home' %}">Home</a>
+  <p>
+    <a href="{% url 'home' %}">
+      Back to Home
+    </a>
+  </p>
 
   <form method="POST" action="{% url 'logout' %}">
+
     {% csrf_token %}
-    <button type="submit">Logout</button>
+
+    <button type="submit">
+      Logout
+    </button>
+
   </form>
 
   <script src="{% static 'js/script.js' %}"></script>

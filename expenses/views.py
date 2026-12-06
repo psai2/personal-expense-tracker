@@ -5,11 +5,34 @@ from django.contrib.auth.decorators import login_required
 from .services import find_duplicate_expense
 from .models import Expense
 from .forms import ExpenseForm
+from budgets.services import get_selected_month
+from .services import get_dashboard_summary
 
 
 @login_required
+
+@login_required
 def dashboard(request):
-    return render(request, 'dashboard.html')
+
+    month, year = get_selected_month(request)
+
+    summary = get_dashboard_summary(
+        request.user,
+        month,
+        year
+    )
+
+    context = {
+        'month': month,
+        'year': year,
+        'summary': summary
+    }
+
+    return render(
+        request,
+        'dashboard.html',
+        context
+    )
 
 
 @login_required

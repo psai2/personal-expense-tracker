@@ -7,6 +7,9 @@ from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
+from budgets.models import MonthlyBudget
+from .services import get_dashboard_summary
+
 from .models import Expense, ExpenseCategory
 
 
@@ -516,3 +519,340 @@ class ExpenseCRUDTests(TestCase):
         expense = Expense.objects.get(title='Bus Pass')
 
         self.assertEqual(expense.user, self.user)
+
+
+
+
+class DashboardTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+
+        cls.user = User.objects.create_user(
+            username='dashboard_student',
+            password='TestPass@123'
+        )
+
+        cls.other_user = User.objects.create_user(
+            username='other_dashboard_student',
+            password='TestPass@123'
+        )
+
+        MonthlyBudget.objects.create(
+            user=cls.user,
+            month=12,
+            year=2026,
+            amount_paise=500000
+        )
+
+        records = [
+            ('Lunch', 25000, 'Food', 1),
+            ('Bus Pass', 80000, 'Travel', 2),
+            ('Movie', 35000, 'Entertainment', 3),
+            ('Groceries', 120000, 'Food', 4),
+            ('Internet', 70000, 'Bills', 5)
+        ]
+
+        for title, amount, category, day in records:
+
+            Expense.objects.create(
+                user=cls.user,
+                title=title,
+                amount_paise=amount,
+                category=category,
+                expense_date=date(2026, 12, day)
+            )
+
+    def setUp(self):
+
+        self.client.force_login(self.user)
+
+        self.url = reverse('dashboard')
+
+    def get_summary(self):
+
+        return get_dashboard_summary(
+            self.user, 12, 2026
+        )
+
+    def test_dashboard_page(self):
+
+        response = self.client.get(
+            self.url,
+            {'month': 12, 'year': 2026}
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response, 'dashboard_student'
+        )
+
+    def test_initial_business_scenario(self):
+
+        summary = self.get_summary()
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('3300')
+        )
+
+        self.assertEqual(
+            summary['total_expenses'], 5
+        )
+
+        self.assertEqual(
+            summary['budget_summary']['remaining'],
+            Decimal('1700')
+        )
+
+        self.assertEqual(
+            summary['budget_summary']['utilization'],
+            Decimal('66')
+        )
+
+    def test_category_totals(self):
+
+        summary = self.get_summary()
+
+        categories = {
+            item['category']: item['amount']
+            for item in summary['category_totals']
+        }
+
+        expected = {
+            'Food': Decimal('1450'),
+            'Travel': Decimal('800'),
+            'Entertainment': Decimal('350'),
+            'Bills': Decimal('700'),
+            'Shopping': Decimal('0'),
+            'Others': Decimal('0')
+        }
+
+        self.assertEqual(categories, expected)
+
+    def test_category_percentages(self):
+
+        summary = self.get_summary()
+
+        food = next(
+            item
+            for item in summary['category_totals']
+            if item['category'] == 'Food'
+        )
+
+        self.assertEqual(
+            food['percentage'].quantize(
+                Decimal('0.01')
+            ),
+            Decimal('43.94')
+        )
+
+        self.assertEqual(food['count'], 2)
+
+    def test_highest_category(self):
+
+        summary = self.get_summary()
+
+        self.assertEqual(
+            summary['highest_categories'],
+            ['Food']
+        )
+
+    def test_highest_category_tie(self):
+
+        Expense.objects.create(
+            user=self.user,
+            title='Extra Travel',
+            amount_paise=65000,
+            category='Travel',
+            expense_date=date(2026, 12, 6)
+        )
+
+        summary = self.get_summary()
+
+        self.assertCountEqual(
+            summary['highest_categories'],
+            ['Food', 'Travel']
+        )
+
+    def test_edit_business_scenario(self):
+
+        expense = Expense.objects.get(
+            user=self.user,
+            title='Lunch'
+        )
+
+        expense.amount_paise = 30000
+        expense.save()
+
+        summary = self.get_summary()
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('3350')
+        )
+
+        self.assertEqual(
+            summary['budget_summary']['remaining'],
+            Decimal('1650')
+        )
+
+    def test_delete_business_scenario(self):
+
+        Expense.objects.filter(
+            user=self.user,
+            title='Movie'
+        ).delete()
+
+        summary = self.get_summary()
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('2950')
+        )
+
+        self.assertEqual(
+            summary['total_expenses'], 4
+        )
+
+    def test_complete_business_scenario(self):
+
+        lunch = Expense.objects.get(
+            user=self.user,
+            title='Lunch'
+        )
+
+        lunch.amount_paise = 30000
+        lunch.save()
+
+        Expense.objects.filter(
+            user=self.user,
+            title='Movie'
+        ).delete()
+
+        Expense.objects.create(
+            user=self.user,
+            title='Shopping',
+            amount_paise=300000,
+            category='Shopping',
+            expense_date=date(2026, 12, 6)
+        )
+
+        summary = self.get_summary()
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('6000')
+        )
+
+        self.assertEqual(
+            summary['budget_summary']['remaining'],
+            Decimal('-1000')
+        )
+
+        self.assertEqual(
+            summary['budget_summary']['utilization'],
+            Decimal('120')
+        )
+
+        self.assertTrue(
+            summary['budget_summary']['exceeded']
+        )
+
+        self.assertEqual(
+            summary['total_expenses'], 5
+        )
+
+    def test_recent_expenses(self):
+
+        Expense.objects.create(
+            user=self.user,
+            title='New Expense',
+            amount_paise=10000,
+            category='Others',
+            expense_date=date(2026, 12, 6)
+        )
+
+        summary = self.get_summary()
+
+        recent = list(summary['recent_expenses'])
+
+        self.assertEqual(len(recent), 5)
+        self.assertEqual(recent[0].title, 'New Expense')
+
+    def test_month_isolation(self):
+
+        summary = get_dashboard_summary(
+            self.user, 1, 2027
+        )
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('0')
+        )
+
+        self.assertEqual(
+            summary['total_expenses'], 0
+        )
+
+        self.assertEqual(
+            summary['highest_categories'], []
+        )
+
+    def test_user_isolation(self):
+
+        Expense.objects.create(
+            user=self.other_user,
+            title='Private Expense',
+            amount_paise=900000,
+            category='Shopping',
+            expense_date=date(2026, 12, 1)
+        )
+
+        summary = self.get_summary()
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('3300')
+        )
+
+        self.assertEqual(
+            summary['total_expenses'], 5
+        )
+
+    def test_empty_dashboard(self):
+
+        summary = get_dashboard_summary(
+            self.other_user, 12, 2026
+        )
+
+        self.assertEqual(
+            summary['total_spent'],
+            Decimal('0')
+        )
+
+        self.assertEqual(
+            summary['highest_categories'], []
+        )
+
+        self.assertIsNone(
+            summary['budget_summary']['budget']
+        )
+
+        for category in summary['category_totals']:
+
+            self.assertEqual(
+                category['percentage'],
+                Decimal('0')
+            )
+
+    def test_anonymous_dashboard(self):
+
+        self.client.logout()
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(
+            response.status_code, 302
+        )
